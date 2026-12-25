@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const solc = require('solc');
+const read = f => fs.readFileSync(f, 'utf8');
+assert.ok(solc.version().startsWith('0.8.34+commit.80d5c536'));
+const input = JSON.parse(read('standard-input.json'));
+for (const [file,src] of Object.entries(input.sources)) assert.equal(read(file),src.content,file);
+const result = JSON.parse(solc.compile(JSON.stringify(input)));
+for (const issue of result.errors || []) if(issue.severity === 'error') throw Error(issue.formattedMessage);
+const evm = result.contracts['DoorsCoin.sol'].DoorsCoin.evm;
+const recipient = '471a4079d98effbd2febc0a1fcf8306fb7c7751c'.padStart(64,'0');
+assert.equal('0x' + evm.deployedBytecode.object, read('evidence/runtime.hex').trim());
+assert.equal('0x' + evm.bytecode.object + recipient, read('evidence/creation-input.hex').trim());
+console.log('Source files, deployment input and full runtime match.');
